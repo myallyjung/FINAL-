@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>모여봐요 6조의 숲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Gothic:wght@400;700&display=swap');
+
+        :root {
+            --ac-brown: #8d4b3e;
+            --ac-yellow: #fbc02d;
+            --ac-bg: #f7fcf0;
+            --ac-border: #e0d9b4;
+            --ac-green: #98c9a3;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Jua', sans-serif;
+            overflow-x: hidden;
+            background-color: var(--ac-bg);
+            color: #5d4037;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* [애니메이션] */
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* [로딩 화면] */
+        #loadingOverlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: var(--ac-bg);
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 200;
+        }
+
+        .loading-circle-wrapper { position: relative; width: 140px; height: 140px; }
+        .loading-border {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            border: 8px solid #dcedc1; border-top: 8px solid var(--ac-brown);
+            border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        .loading-image {
+            position: absolute; top: 10px; left: 10px; width: 120px; height: 120px;
+            border-radius: 50%; 
+            background-image: url('https://i.postimg.cc/qM8HRZbN/IMG-4048.jpg');
+            background-size: cover; background-position: center; border: 4px solid white;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* [1] 시작 화면 */
+        .landing-container {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: url('https://i.imgur.com/g8udI49.jpeg');
+            background-size: cover; background-position: center;
+            display: flex; justify-content: center; align-items: center;
+            z-index: 50; transition: opacity 0.5s ease, visibility 0.5s;
+        }
+        .enter-button {
+            background-color: #ffffff; border: 4px solid var(--ac-brown); color: var(--ac-brown);
+            padding: 12px 60px; font-size: 2.2rem; border-radius: 50px;
+            box-shadow: 0 8px 0 #8d4b3e44; transition: all 0.2s;
+            transform: translateY(180px);
+            cursor: pointer;
+        }
+        .enter-button:hover { background-color: #fff9f0; transform: translateY(178px); }
+        .enter-button:active { transform: translateY(182px); box-shadow: 0 4px 0 #8d4b3e44; }
+
+        /* [2] 안내 데스크 */
+        .desk-container {
+            position: relative; width: 100vw; height: 100vh;
+            background-image: url('https://i.postimg.cc/26mr6NNQ/neoguli-hwan-yeong-baegyeong.jpg');
+            background-size: cover; background-position: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+            padding-bottom: 40px;
+        }
+        .bubble-btn {
+            background-color: #fff9c4; border: 4px solid var(--ac-yellow); border-radius: 50px;
+            padding: 14px 28px; font-size: 1.3rem; box-shadow: 0 5px 0 #f9a825;
+            cursor: pointer; position: absolute; top: 15%; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            opacity: 0; transform: scale(0.8); pointer-events: none;
+            z-index: 60;
+        }
+        .bubble-btn:hover { transform: scale(1.05); background-color: #fffde7; }
+        .bubble-btn:active { transform: scale(0.95); box-shadow: 0 2px 0 #f9a825; }
+        .bubble-btn.visible { opacity: 1; transform: scale(1); pointer-events: auto; }
+        .btn-left { left: 10%; } .btn-right { right: 10%; }
+
+        /* [아이템] */
+        .sunscreen-item {
+            position: absolute; bottom: 32%; right: 22%; width: 90px;
+            cursor: pointer; z-index: 70;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            filter: drop-shadow(0 5px 15px rgba(0,0,0,0.2));
+            animation: float 2.5s ease-in-out infinite;
+            display: none;
+        }
+        .sunscreen-item:hover { transform: scale(1.15) rotate(5deg); }
+        .sunscreen-item img { 
+            width: 100%; aspect-ratio: 1; object-fit: cover;
+            border: 4px solid var(--ac-yellow); border-radius: 50%; background: white; 
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(-3deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+        }
+
+        /* [대화창 스타일] */
+        .dialogue-box {
+            width: 90%; max-width: 750px; background-color: #fffdec;
+            border: 6px solid var(--ac-border); border-radius: 35px;
+            padding: 30px 40px; position: relative; min-height: 140px;
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            z-index: 60;
+        }
+
+        .team-dialogue-box {
+            position: relative;
+            bottom: auto;
+            margin: 30px auto;
+            width: 90%;
+            max-width: 850px;
+            height: 160px;
+            cursor: pointer;
+        }
+
+        .name-tag {
+            position: absolute; top: -18px; left: 40px;
+            background-color: var(--ac-brown); color: white;
+            padding: 6px 24px; border-radius: 20px; font-size: 1.2rem;
+            box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
+        }
+
+        .dialogue-text { font-size: 1.6rem; line-height: 1.6; color: #5d4037; word-break: keep-all; }
+
+        .typing-cursor {
+            display: inline-block;
+            font-size: 1.4rem;
+            color: #8d4b3e;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .link-text {
+            color: #ff8a65; 
+            text-decoration: underline;
+            font-family: 'Nanum Gothic', sans-serif;
+            font-size: 1.1rem; 
+            margin-top: 15px;
+            font-weight: 700; 
+            transition: all 0.2s;
+            cursor: pointer;
+            letter-spacing: -0.5px;
+        }
+
+        .link-text:hover {
+            color: #ff7043;
+            transform: translateY(-2px);
+        }
+
+        .next-indicator {
+            position: absolute; bottom: 15px; right: 30px;
+            font-size: 1.4rem; color: #8d4b3e;
+            animation: bounce-arrow 0.8s infinite;
+        }
+
+        @keyframes bounce-arrow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(5px); }
+        }
+
+        /* [리셋 버튼] */
+        .reset-btn {
+            position: fixed; bottom: 25px; right: 25px;
+            font-family: 'Jua', sans-serif; font-size: 1rem;
+            color: var(--ac-brown); background: rgba(255,255,255,0.95);
+            padding: 10px 20px; border-radius: 30px; border: 3px solid var(--ac-border);
+            cursor: pointer; z-index: 100; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+        .reset-btn:hover { background: white; transform: scale(1.05); }
+
+        .hidden-page { display: none !important; }
+
+        .next-page {
+            width: 100vw; min-height: 100vh; padding: 50px 20px 120px;
+            background-color: #f7fcf0;
+            background-image: radial-gradient(#dcedc1 1px, transparent 1px);
+            background-size: 30px 30px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        /* [주민 카드] */
+        .team-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr);
+            gap: 30px; width: 100%; max-width: 900px; margin-top: 40px;
+        }
+        .member-card {
+            background: white; border-radius: 40px; padding: 25px;
+            display: flex; flex-direction: column; align-items: center;
+            box-shadow: 0 10px 20px rgba(125, 180, 107, 0.1);
+            border: 5px solid var(--ac-border); cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .member-card:hover { transform: translateY(-10px); border-color: var(--ac-green); box-shadow: 0 15px 30px rgba(152, 201, 163, 0.25); }
+        
+        .profile-container {
+            width: 100%; max-width: 260px; aspect-ratio: 1 / 1;
+            border-radius: 30px; margin-bottom: 25px; overflow: hidden; position: relative;
+            border: 6px solid #f0f0f0; transition: border-color 0.3s ease;
+        }
+        .member-card:hover .profile-container { border-color: #e8f5e9; }
+        .profile-image-wrapper { width: 100%; height: 100%; }
+        .profile-image-wrapper img { 
+            width: 100%; height: 100%; object-fit: cover; 
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .member-card:hover .profile-image-wrapper img { transform: scale(1.15); }
+
+        .hashtag-overlay {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background: rgba(255, 255, 255, 0.85); padding: 15px;
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+            backdrop-filter: blur(4px); transform: translateY(100%); 
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .member-card:hover .hashtag-overlay { transform: translateY(0); }
+        .hashtag {
+            font-size: 0.85rem; background-color: var(--ac-brown); color: white;
+            padding: 4px 12px; border-radius: 15px; font-family: 'Nanum Gothic', sans-serif;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .member-name { font-size: 2rem; color: #5d4037; }
+
+        /* [슬라이더] */
+        .hover-slider {
+            width: 90%; max-width: 850px; height: 480px; margin: 25px 0;
+            border-radius: 35px; overflow: hidden; position: relative;
+            border: 10px solid white; box-shadow: 0 12px 30px rgba(0,0,0,0.12);
+        }
+        .slider-track { display: flex; width: 200%; height: 100%; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+        .slider-image { width: 50%; height: 100%; object-fit: cover; }
+        .hover-slider:hover .slider-track { transform: translateX(-50%); }
+        .mouse-hint {
+            position: absolute; top: 25px; right: 25px;
+            background-color: rgba(141, 75, 62, 0.85); color: white;
+            font-family: 'Nanum Gothic', sans-serif; font-size: 1rem;
+            padding: 10px 20px; border-radius: 30px; pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        .hover-slider:hover .mouse-hint { opacity: 0; }
+        .slider-notice { font-family: 'Nanum Gothic', sans-serif; font-size: 0.9rem; color: #777; margin-bottom: 15px; }
+        .team-slogan { font-size: 2.5rem; color: #2d5a27; padding: 15px 0; text-align: center; }
+
+        /* [모달 스타일] */
+        #profileModal {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.4); display: none;
+            justify-content: center; align-items: center; z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: #fffef2; width: 90%; max-width: 500px;
+            border-radius: 45px; padding: 60px 45px 45px; position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15); text-align: center;
+            animation: modalPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes modalPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-close { position: absolute; top: 30px; right: 35px; font-size: 2.2rem; color: #7b4b3a; cursor: pointer; line-height: 1; }
+        .modal-info-box {
+            background-color: #ffffff; border: 2px dashed #d9ccb0; border-radius: 30px;
+            padding: 35px 30px; text-align: left; font-family: 'Nanum Gothic', sans-serif;
+            color: #7b4b3a; line-height: 1.8;
+        }
+
+        @media (max-width: 640px) {
+            .team-grid { grid-template-columns: 1fr; }
+            .hover-slider { height: 280px; }
+            .dialogue-box, .team-dialogue-box { height: 140px; padding: 0 25px; }
+            .dialogue-text { font-size: 1.3rem; }
+            .bubble-btn { position: relative; left: auto; right: auto; top: auto; margin: 10px; width: 80%; text-align: center; font-size: 1.1rem; }
+            .desk-container { justify-content: center; padding-top: 60px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 로딩 오버레이 -->
+    <div id="loadingOverlay">
+        <div class="loading-circle-wrapper">
+            <div class="loading-border"></div>
+            <div class="loading-image"></div>
+        </div>
+        <p class="mt-8 text-2xl text-[#8d4b3e] animate-pulse">이동 중이라구리... 잠시만 기다려!</p>
+    </div>
+
+    <!-- [1] 시작 화면 -->
+    <div id="landingPage" class="landing-container">
+        <div class="button-wrapper">
+            <button class="enter-button" onclick="handleStart()">입장하기</button>
+        </div>
+    </div>
+
+    <!-- [2] 안내 데스크 -->
+    <div id="deskPage" class="desk-container hidden-page">
+        <div id="sunscreen" class="sunscreen-item" onclick="showSummerEvent()">
+            <img src="https://i.postimg.cc/2SvHQ3YQ/IMG-4073.jpg" alt="선크림 아이템">
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-4 items-center justify-center w-full mt-10">
+            <button id="introBtn" class="bubble-btn btn-left" onclick="showTeamIntro()">👈 우리 팀 소개</button>
+            <button id="memberBtn" class="bubble-btn btn-right" onclick="showMembers()">우리 마을 주민들 👉</button>
+        </div>
+        
+        <div class="dialogue-box fade-in">
+            <div class="name-tag">너굴</div>
+            <div id="deskText" class="dialogue-text"></div>
+        </div>
+        
+        <div class="reset-btn" onclick="goToStart()">🏠 처음으로</div>
+    </div>
+
+    <!-- [3] 팀원 리스트 페이지 (원본 복구) -->
+    <div id="memberListPage" class="next-page hidden-page">
+        <h1 class="text-4xl text-green-800 mb-2">🐶 4명의 주민을 소개합니다 🐶</h1>
+        <div class="team-grid">
+            <div class="member-card" onclick="openModal('🍒정윤채🍒', 'https://i.postimg.cc/N08cqgrq/Kakao-Talk-20260401-172745329.png', '공과계열', 'ISFJ', '야구 관람하기', '단순활발')">
+                <div class="profile-container">
+                    <div class="profile-image-wrapper">
+                        <img src="https://i.postimg.cc/N08cqgrq/Kakao-Talk-20260401-172745329.png" alt="정윤채">
+                    </div>
+                    <div class="hashtag-overlay">
+                        <span class="hashtag">#이장님</span>
+                        <span class="hashtag">#ISFJ</span>
+                        <span class="hashtag">#든든함</span>
+                    </div>
+                </div>
+                <div class="member-name">🍒정윤채🍒</div>
+            </div>
+            <div class="member-card" onclick="openModal('🍎김가영🍎', 'https://i.postimg.cc/GtHV2r91/Kakao-Talk-20260401-172745329-02.png', '바이오메디컬공학부', 'ISTJ', '맛집 탐방', '무뚝뚝')">
+                <div class="profile-container">
+                    <div class="profile-image-wrapper">
+                        <img src="https://i.postimg.cc/GtHV2r91/Kakao-Talk-20260401-172745329-02.png" alt="김가영">
+                    </div>
+                    <div class="hashtag-overlay">
+                        <span class="hashtag">#무뚝뚝</span>
+                        <span class="hashtag">#ISTJ</span>
+                        <span class="hashtag">#맛집탐방</span>
+                    </div>
+                </div>
+                <div class="member-name">🍎김가영🍎</div>
+            </div>
+            <div class="member-card" onclick="openModal('🍑김시영🍑', 'https://i.postimg.cc/MKh2ncyt/Kakao-Talk-20260401-172745329-01.png', '바이오메디컬공학부', 'ISFJ', '음악 감상', '친절함')">
+                <div class="profile-container">
+                    <div class="profile-image-wrapper">
+                        <img src="https://i.postimg.cc/MKh2ncyt/Kakao-Talk-20260401-172745329-01.png" alt="김시영">
+                    </div>
+                    <div class="hashtag-overlay">
+                        <span class="hashtag">#친절함</span>
+                        <span class="hashtag">#ISFJ</span>
+                        <span class="hashtag">#음악감상</span>
+                    </div>
+                </div>
+                <div class="member-name">🍑김시영🍑</div>
+            </div>
+            <div class="member-card" onclick="openModal('🍐권세준🍐', 'https://i.postimg.cc/Hk9gFYyf/Kakao-Talk-20260401-172745329-03.png', '자유전공학부', 'ESFJ', '야구 경기 관전', '운동광')">
+                <div class="profile-container">
+                    <div class="profile-image-wrapper">
+                        <img src="https://i.postimg.cc/Hk9gFYyf/Kakao-Talk-20260401-172745329-03.png" alt="권세준">
+                    </div>
+                    <div class="hashtag-overlay">
+                        <span class="hashtag">#운동광</span>
+                        <span class="hashtag">#ESFJ</span>
+                        <span class="hashtag">#야구광</span>
+                    </div>
+                </div>
+                <div class="member-name">🍐권세준🍐</div>
+            </div>
+        </div>
+        <div class="reset-btn" onclick="showDesk()">← 안내 데스크로 돌아가기</div>
+    </div>
+
+    <!-- [4] 팀 소개 페이지 -->
+    <div id="teamIntroPage" class="next-page hidden-page">
+        <h1 class="text-5xl text-green-800 mb-4">🌳 6조를 소개합니다 🌳</h1>
+        <div class="hover-slider">
+            <div class="mouse-hint">마우스를 올려보세요!</div>
+            <div class="slider-track">
+                <img src="https://i.postimg.cc/Vk601MgD/Kakao-Talk-20260323-175825831-01.png" alt="팀 사진 1" class="slider-image">
+                <img src="https://i.postimg.cc/brWWJ1kX/Kakao-Talk-20260323-175825831.png" alt="팀 사진 2" class="slider-image">
+            </div>
+        </div>
+        <div class="slider-notice">사진에 마우스 커서를 올리면 다른 주민들의 활동 사진도 볼 수 있어요!</div>
+        <div class="team-slogan">"함께 성장의 가치를 증명하는 6조"</div>
+        <div id="teamDialogueBox" class="dialogue-box team-dialogue-box fade-in" onclick="advanceTeamDialogue()">
+            <div class="name-tag">TEAM 6</div>
+            <div class="dialogue-text team-dialogue-text" id="teamDialogueContainer">
+                <span id="teamText"></span>
+            </div>
+            <span id="teamArrow" class="next-indicator">▼</span>
+        </div>
+        <div id="backToDeskBtn" class="reset-btn opacity-0 pointer-events-none" onclick="showDesk()">← 안내 데스크로 돌아가기</div>
+    </div>
+
+    <!-- [5] 여름 이벤트 페이지 -->
+    <div id="summerEventPage" class="next-page hidden-page">
+        <h1 class="text-4xl text-orange-600 mb-8 drop-shadow-sm">🏖️ 즐거운 여름 휴가 🏖️</h1>
+        <div class="bg-white p-10 rounded-[50px] shadow-2xl max-w-md text-center border-[10px] border-[#fbc02d] relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-[#fbc02d]/20"></div>
+            <img src="https://i.postimg.cc/2SvHQ3YQ/IMG-4073.jpg" class="w-44 h-44 mx-auto rounded-full shadow-lg mb-8 bg-white object-cover border-4 border-[#fbc02d] transition-transform hover:rotate-12">
+            <p class="text-2xl mb-8 text-[#5d4037] leading-relaxed">"이 선크림으로 재미있는<br><b>AI 모델</b>을 확인해보라구리!"</p>
+            <a href="https://teachablemachine.withgoogle.com/models/zDnYxoyXr/" target="_blank" class="block w-full bg-[#fbc02d] text-[#5d4037] text-xl font-bold py-4 rounded-3xl shadow-[0_6px_0_#f9a825] hover:translate-y-[2px] mb-6">✨ 인공지능 보러가기 ↗</a>
+            <button class="text-[#8d4b3e] text-lg hover:underline" onclick="showDesk()">마을 안내소로 돌아가기</button>
+        </div>
+    </div>
+
+    <!-- 주민 상세 모달 (원본 복구) -->
+    <div id="profileModal" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-close" onclick="closeModal()">&times;</div>
+            <img id="modalImg" src="" class="w-36 h-36 rounded-full mx-auto mb-6 border-4 border-white shadow-md object-cover">
+            <h2 id="modalName" class="text-3xl text-center mb-6 text-[#5d4037]">이름</h2>
+            <div class="modal-info-box">
+                <div class="info-row"><span class="info-label" style="font-weight: bold;">전공:</span><span id="modalMajor" class="info-value ml-2"></span></div>
+                <div class="info-row"><span class="info-label" style="font-weight: bold;">MBTI:</span><span id="modalMbti" class="info-value ml-2"></span></div>
+                <div class="info-row"><span class="info-label" style="font-weight: bold;">취미:</span><span id="modalHobby" class="info-value ml-2"></span></div>
+                <div class="info-row"><span class="info-label" style="font-weight: bold;">성격:</span><span id="modalPersonality" class="info-value ml-2"></span></div>
+            </div>
+            <button class="w-full mt-8 py-3 bg-[#98c9a3] text-white rounded-2xl text-xl shadow-lg hover:bg-[#86b892] transition-colors" onclick="closeModal()">확인했다구리!</button>
+        </div>
+    </div>
+
+    <script>
+        const deskFullText = "안녕:) \"모여봐요 6조의 숲\"에 오신 것을 환영하구리!\n원하는 소개를 선택해달라구리!";
+        const teamDialogues = [
+            "각기 다른 색깔을 가진 4명의 주민이 모여 사는 우리 마을!",
+            "하나로 뭉쳐 만드는 최강의 에너지를 경험해 보세요 ><"
+        ];
+        
+        let currentTeamIdx = 0;
+        let isTyping = false;
+        let typingTimeout = null;
+
+        function handleStart() {
+            const landing = document.getElementById('landingPage');
+            landing.style.opacity = "0";
+            landing.style.visibility = "hidden";
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                showDesk();
+            }, 1200);
+        }
+
+        function showDesk() {
+            hideAll();
+            document.getElementById('deskPage').classList.remove('hidden-page');
+            document.getElementById('sunscreen').style.display = 'block';
+            setTimeout(() => {
+                document.getElementById('introBtn').classList.add('visible');
+                document.getElementById('memberBtn').classList.add('visible');
+            }, 600);
+            startTyping(deskFullText, 'deskText', 70);
+        }
+
+        function startTyping(text, elementId, speed) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = "";
+            let i = 0;
+            const cursorHtml = '<span class="typing-cursor">▼</span>';
+            if (typingTimeout) clearTimeout(typingTimeout);
+            isTyping = true;
+            function type() {
+                if (i <= text.length) {
+                    let displayedText = text.substring(0, i).replace(/\n/g, "<br>");
+                    element.innerHTML = displayedText + (i < text.length ? cursorHtml : "");
+                    i++;
+                    typingTimeout = setTimeout(type, speed); 
+                } else { isTyping = false; }
+            }
+            type();
+        }
+
+        function showSummerEvent() {
+            hideAll();
+            document.getElementById('summerEventPage').classList.remove('hidden-page');
+            document.getElementById('summerEventPage').classList.add('fade-in');
+        }
+
+        function showTeamIntro() {
+            hideAll();
+            document.getElementById('teamIntroPage').classList.remove('hidden-page');
+            currentTeamIdx = 0;
+            const backBtn = document.getElementById('backToDeskBtn');
+            backBtn.classList.add('opacity-0', 'pointer-events-none');
+            const container = document.getElementById('teamDialogueContainer');
+            container.innerHTML = '<span id="teamText"></span>';
+            advanceTeamDialogue();
+        }
+
+        function advanceTeamDialogue() {
+            const container = document.getElementById('teamDialogueContainer');
+            const teamTextSpan = document.getElementById('teamText');
+            if (currentTeamIdx < teamDialogues.length) {
+                const targetText = teamDialogues[currentTeamIdx];
+                teamTextSpan.innerHTML = targetText.replace(/\n/g, "<br>");
+                currentTeamIdx++;
+                const arrow = document.getElementById('teamArrow');
+                const backBtn = document.getElementById('backToDeskBtn');
+                if (currentTeamIdx === teamDialogues.length) {
+                    arrow.style.display = 'none';
+                    backBtn.classList.remove('opacity-0', 'pointer-events-none');
+                    const link = document.createElement('div');
+                    link.className = 'link-text';
+                    link.textContent = '마을 주민이 궁금하다면?';
+                    link.onclick = (e) => { e.stopPropagation(); showMembers(); };
+                    container.appendChild(link);
+                } else { arrow.style.display = 'inline'; }
+            }
+        }
+
+        function showMembers() {
+            hideAll();
+            document.getElementById('memberListPage').classList.remove('hidden-page');
+            document.getElementById('memberListPage').classList.add('fade-in');
+        }
+
+        function hideAll() {
+            const pages = ['landingPage', 'deskPage', 'memberListPage', 'teamIntroPage', 'summerEventPage'];
+            pages.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.classList.add('hidden-page'); el.classList.remove('fade-in'); }
+            });
+            document.getElementById('sunscreen').style.display = 'none';
+            document.getElementById('introBtn').classList.remove('visible');
+            document.getElementById('memberBtn').classList.remove('visible');
+            if (typingTimeout) clearTimeout(typingTimeout);
+            isTyping = false;
+        }
+
+        function goToStart() {
+            hideAll();
+            const lp = document.getElementById('landingPage');
+            lp.classList.remove('hidden-page');
+            lp.style.visibility = "visible";
+            setTimeout(() => lp.style.opacity = "1", 10);
+        }
+
+        function openModal(name, img, major, mbti, hobby, personality) {
+            document.getElementById('modalName').textContent = name; 
+            document.getElementById('modalImg').src = img;
+            document.getElementById('modalMajor').textContent = major;
+            document.getElementById('modalMbti').textContent = mbti;
+            document.getElementById('modalHobby').textContent = hobby;
+            document.getElementById('modalPersonality').textContent = personality;
+            document.getElementById('profileModal').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('profileModal').style.display = 'none'; }
+    </script>
+</body>
+</html>
